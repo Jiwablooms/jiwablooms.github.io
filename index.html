@@ -105,6 +105,7 @@
         }
 
         .btn-dots {
+            position: relative;
             width: 42px;
             height: 42px;
             border-radius: 50%;
@@ -130,6 +131,70 @@
         .btn-dots svg {
             width: 20px;
             height: 20px;
+        }
+
+        /* === PETUNJUK (COACH MARK) & PULSE MENU TITIK TIGA === */
+        .btn-dots.pulse::after {
+            content: "";
+            position: absolute;
+            inset: -5px;
+            border-radius: 50%;
+            border: 2px solid var(--rose-soft);
+            animation: pulseRing 1.9s ease-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes pulseRing {
+            0%   { transform: scale(0.95); opacity: 0.9; }
+            75%  { transform: scale(1.38); opacity: 0; }
+            100% { transform: scale(1.38); opacity: 0; }
+        }
+
+        .menu-hint {
+            position: absolute;
+            top: calc(100% + 12px);
+            right: 0;
+            width: 215px;
+            background: var(--rose-deep);
+            color: #FFFFFF;
+            font-size: 0.78rem;
+            font-weight: 500;
+            line-height: 1.45;
+            padding: 10px 13px;
+            border-radius: 12px;
+            box-shadow: 0 10px 24px rgba(155, 79, 98, 0.28);
+            z-index: 905;
+            cursor: pointer;
+            opacity: 0;
+            transform: translateY(-6px);
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .menu-hint.show {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        /* Panah segitiga menunjuk tepat ke tengah tombol titik tiga */
+        .menu-hint::before {
+            content: "";
+            position: absolute;
+            top: -5px;
+            right: 15px;
+            width: 11px;
+            height: 11px;
+            background: var(--rose-deep);
+            transform: rotate(45deg);
+            border-radius: 2px;
+        }
+
+        .menu-hint small {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.68rem;
+            opacity: 0.85;
         }
 
         .dropdown-menu {
@@ -254,7 +319,7 @@
             margin: 8px 0 0;
         }
 
-        /* === TAB 1: HOME (MINIMAL — HANYA STATISTIK & TNC) === */
+        /* === TAB 1: HOME (HANYA STATISTIK & TNC) === */
         .home-wrapper {
             max-width: 820px;
             margin: 22px auto 0;
@@ -994,6 +1059,11 @@
                         <span class="active-dot" aria-hidden="true"></span>
                     </button>
                 </nav>
+
+                <div id="menu-hint" class="menu-hint" role="tooltip" onclick="bukaDariHint(event)">
+                    Katalog, Custom Design &amp; Galeri ada di sini ✨
+                    <small>Ketuk titik tiga untuk membuka menu</small>
+                </div>
             </div>
         </div>
     </header>
@@ -1389,7 +1459,7 @@
 
     initHomeStats();
 
-    // ----- MENU TITIK TIGA (DROPDOWN POJOK KANAN ATAS) ----- //
+    // ----- MENU TITIK TIGA & PETUNJUK (AMAN KALAU TIDAK SENGAJA KEPENCET) ----- //
     const labelTab = {
         home: "Home",
         katalog: "Katalog",
@@ -1397,19 +1467,63 @@
         galeri: "Galeri Kinyis Kinyis"
     };
 
+    const KEY_HINT = "jb_menu_hint_seen";
+    let sudahEksplorMenu = sessionStorage.getItem(KEY_HINT) === "1";
+    let tabAktif = "home";
+
+    function sembunyikanPetunjukSementara() {
+        const hint = document.getElementById("menu-hint");
+        const btnMenu = document.getElementById("btn-menu");
+        if (hint) hint.classList.remove("show");
+        if (btnMenu) btnMenu.classList.remove("pulse");
+    }
+
+    function tampilkanPetunjukMenu() {
+        const hint = document.getElementById("menu-hint");
+        const btnMenu = document.getElementById("btn-menu");
+        const dropdown = document.getElementById("dropdown-menu");
+        if (!hint || !btnMenu || !dropdown) return;
+        if (sudahEksplorMenu || tabAktif !== "home" || dropdown.classList.contains("open")) return;
+
+        hint.classList.add("show");
+        btnMenu.classList.add("pulse");
+    }
+
+    function tandaiSudahEksplor() {
+        sudahEksplorMenu = true;
+        sessionStorage.setItem(KEY_HINT, "1");
+        sembunyikanPetunjukSementara();
+    }
+
     function toggleMenu(event) {
         event.stopPropagation();
         const dropdown = document.getElementById("dropdown-menu");
         const btnMenu = document.getElementById("btn-menu");
         const sedangTerbuka = dropdown.classList.toggle("open");
         btnMenu.setAttribute("aria-expanded", String(sedangTerbuka));
+
+        if (sedangTerbuka) {
+            sembunyikanPetunjukSementara();
+        } else {
+            tampilkanPetunjukMenu();
+        }
+    }
+
+    function bukaDariHint(event) {
+        event.stopPropagation();
+        toggleMenu(event);
     }
 
     function tutupMenu() {
         const dropdown = document.getElementById("dropdown-menu");
         const btnMenu = document.getElementById("btn-menu");
+        const tadiTerbuka = dropdown.classList.contains("open");
         dropdown.classList.remove("open");
         btnMenu.setAttribute("aria-expanded", "false");
+
+        if (tadiTerbuka) {
+            tampilkanPetunjukMenu();
+        }
     }
 
     document.addEventListener("click", function (event) {
@@ -1420,6 +1534,13 @@
 
     // ----- NAVIGASI ANTAR TAB ----- //
     function bukaTab(namaTab) {
+        tabAktif = namaTab;
+
+        // Baru disimpan saat pelanggan benar-benar masuk ke Katalog / Custom / Galeri
+        if (namaTab !== "home" && !sudahEksplorMenu) {
+            tandaiSudahEksplor();
+        }
+
         const semuaKonten = document.getElementsByClassName("tab-content");
         for (let i = 0; i < semuaKonten.length; i++) {
             semuaKonten[i].classList.remove("active");
@@ -1448,6 +1569,8 @@
 
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
+
+    setTimeout(tampilkanPetunjukMenu, 600);
 
     // ----- RENDER GALERI PHOTOBOOTH & LIGHTBOX ----- //
     let galeriSudahDimuat = false;
